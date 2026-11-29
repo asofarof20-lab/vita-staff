@@ -27,7 +27,8 @@ begin
  if p_report_date is null or p_shop_id is null then raise exception 'Укажите дату и магазин'; end if;
  if p_total is null or p_total<=0 or coalesce(p_returned,-1)<0 or coalesce(p_cash,-1)<0 or coalesce(p_debt,-1)<0 then raise exception 'Суммы должны быть неотрицательными, общий итог — больше нуля'; end if;
  if round(p_total,2)<>round(coalesce(p_returned,0)+coalesce(p_cash,0)+coalesce(p_debt,0),2) then raise exception 'Возврат + наличные + долг должны равняться общей сумме'; end if;
- if not exists(select 1 from public.vita_shops where id=p_shop_id and active=true for update) then raise exception 'Активный магазин не найден'; end if;
+ perform 1 from public.vita_shops where id=p_shop_id and active=true for update;
+ if not found then raise exception 'Активный магазин не найден'; end if;
  v_note:=coalesce(nullif(trim(p_note),''),'Ежедневный отчёт от администратора');
  insert into public.vita_daily_shop_reports(report_date,shop_id,total_amount,returned_amount,cash_amount,debt_amount,created_by)
  values(p_report_date,p_shop_id,round(p_total,2),round(p_returned,2),round(p_cash,2),round(p_debt,2),auth.uid())
