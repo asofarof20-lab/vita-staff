@@ -385,7 +385,7 @@ $('catalogOrderList').addEventListener('click',async e=>{
    const printWindow=window.VitaNativePrint?null:window.open('','_blank');confirmBtn.disabled=true;
    const {error}=await db.rpc('vita_confirm_catalog_order',{p_order_id:id});
    if(error){if(printWindow)printWindow.close();alert('Не удалось подтвердить заказ: '+error.message);confirmBtn.disabled=false;return}
-   alert('Заказ подтверждён. Остатки списаны со склада. Сейчас откроется накладная A4 — выберите принтер и нажмите «Печать».');
+   // Открываем подготовленную A4-накладную сразу после подтверждения, без дополнительного alert-клика.
    let invoiceOrder={...o};
    const {data:freshOrder,error:freshError}=await db.from('vita_orders').select('id,order_number,shop_id,total,created_at,customer_shop_name,customer_phone,customer_location,payment_type,debt_due_date').eq('id',id).single();
    if(!freshError&&freshOrder){
