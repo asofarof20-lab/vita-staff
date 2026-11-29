@@ -3,6 +3,7 @@ create table if not exists public.vita_daily_shop_reports (
  id uuid primary key default gen_random_uuid(),
  report_date date not null,
  shop_id uuid not null references public.vita_shops(id),
+ sales_rep_id uuid references public.vita_staff(user_id),
  total_amount numeric(12,2) not null check(total_amount > 0),
  returned_amount numeric(12,2) not null default 0 check(returned_amount >= 0),
  cash_amount numeric(12,2) not null default 0 check(cash_amount >= 0),
@@ -21,17 +22,17 @@ grant select on public.vita_daily_shop_reports to authenticated;
 create or replace function public.vita_admin_submit_daily_shop_report(
  p_shop_id uuid,p_report_date date,p_total numeric,p_returned numeric,p_cash numeric,p_debt numeric,p_note text default null
 ) returns uuid language plpgsql security definer set search_path=public as $$
-declare v_report_id uuid; v_note text;
+declare v_report_id uuid; v_note text; v_sales_rep_id uuid;
 begin
  if auth.uid() is null or not public.vita_is_admin() then raise exception 'Ежедневный отчёт может отправить только администратор'; end if;
  if p_report_date is null or p_shop_id is null then raise exception 'Укажите дату и магазин'; end if;
  if p_total is null or p_total<=0 or coalesce(p_returned,-1)<0 or coalesce(p_cash,-1)<0 or coalesce(p_debt,-1)<0 then raise exception 'Суммы должны быть неотрицательными, общий итог — больше нуля'; end if;
  if round(p_total,2)<>round(coalesce(p_returned,0)+coalesce(p_cash,0)+coalesce(p_debt,0),2) then raise exception 'Возврат + наличные + долг должны равняться общей сумме'; end if;
- perform 1 from public.vita_shops where id=p_shop_id and active=true for update;
+ select sales_rep_id into v_sales_rep_id from public.vita_shops where id=p_shop_id and active=true for update;
  if not found then raise exception 'Активный магазин не найден'; end if;
  v_note:=coalesce(nullif(trim(p_note),''),'Ежедневный отчёт от администратора');
- insert into public.vita_daily_shop_reports(report_date,shop_id,total_amount,returned_amount,cash_amount,debt_amount,created_by)
- values(p_report_date,p_shop_id,round(p_total,2),round(p_returned,2),round(p_cash,2),round(p_debt,2),auth.uid())
+ insert into public.vita_daily_shop_reports(report_date,shop_id,sales_rep_id,total_amount,returned_amount,cash_amount,debt_amount,created_by)
+ values(p_report_date,p_shop_id,v_sales_rep_id,round(p_total,2),round(p_returned,2),round(p_cash,2),round(p_debt,2),auth.uid())
  returning id into v_report_id;
  insert into public.vita_shop_finances(shop_id,operation_type,amount,direction,note,created_by,change_reason)
  values(p_shop_id,'sale',round(p_total,2),'debit','Отчёт за '||p_report_date::text||': '||v_note,auth.uid(),'Администраторский ежедневный отчёт');
