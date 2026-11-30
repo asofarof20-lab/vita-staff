@@ -1081,6 +1081,8 @@ $('logoutBtn').onclick=async()=>{await db.auth.signOut();profile=null;staff=[];s
   if(!error){if(count>0)showLiveOrderNotice('Новые заказы из каталога: '+count+' · открыть','catalogOrders');else hideLiveOrderNotice()}
  }else if(profile.role==='sales'){
   await refresh();
+ }else if(profile.role==='admin'){
+  await loadMyPlan();
  }
 },30000);load().catch(error=>{console.error('VITANET startup failed',error);showLogin();say('loginMsg','Ошибка запуска системы: '+(error?.message||error),'err')});
 if('serviceWorker' in navigator){window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('./sw.js');reg.update();navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!sessionStorage.getItem('vita-sw-reloaded')){sessionStorage.setItem('vita-sw-reloaded','1');location.reload();}});}catch(err){console.warn('PWA update registration failed',err);}});}
