@@ -362,10 +362,9 @@ $('stockList').addEventListener('click',async e=>{
  if(stop){
   const code=stop.dataset.stockStop,active=stop.dataset.active==='true';
   stop.disabled=true;
-  const {data,error}=await db.from('vita_stock').update({is_active:!active,updated_at:new Date().toISOString()}).eq('product_code',code).select('product_code,is_active').maybeSingle();
+  const {error}=await db.rpc('vita_stock_set_active',{p_product_code:code,p_is_active:!active});
   stop.disabled=false;
   if(error){alert('Не удалось изменить статус товара: '+error.message);return}
-  if(!data){alert('Статус не изменён. Проверьте права доступа.');return}
   await loadStock();return;
  }
  const step=e.target.closest('[data-stock-step]');
