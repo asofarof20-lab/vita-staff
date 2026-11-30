@@ -180,6 +180,7 @@ function go(page){
  if(!allowed[page])return;
  ['dashboard','shops','finance','cash','salesRequests','catalogOrders','warehouse','employees','management','reports'].forEach(p=>$(p)?.classList.toggle('hidden',p!==page));
  if(page==='shops')switchShopView();
+ if(page==='warehouse')loadStock();
  
  
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
