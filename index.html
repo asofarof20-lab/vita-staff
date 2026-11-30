@@ -1007,28 +1007,35 @@ $('savePlan').onclick=async()=>{const user_id=$('planStaff').value,period_start=
 async function loadMyPlan(){
   if(profile.role==='admin'){
     const todayKey=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
-    const salesIds=staff.filter(s=>s.role==='sales'&&s.active).map(s=>s.user_id);
-    if(!salesIds.length){$('planCaption').textContent='Общий план агентов';$('planValue').textContent='План не установлен';$('planProgress').style.width='0%';$('planPercent').textContent='Нет активных агентов';$('planDetail').textContent='';return;}
-    const {data:plans,error:planError}=await db.from('vita_staff_plans').select('*').in('user_id',salesIds).lte('period_start',todayKey).gte('period_end',todayKey);
+    const {data:activeSales,error:staffError}=await db.from('vita_staff').select('user_id').eq('role','sales').eq('active',true);
+    if(staffError){$('planValue').textContent='Ошибка загрузки';$('planPercent').textContent=staffError.message;return;}
+    const salesIds=(activeSales||[]).map(s=>s.user_id);
+    if(!salesIds.length){$('planCaption').textContent='Общий план агентов';$('planValue').textContent='0 с.';$('planProgress').style.width='0%';$('planPercent').textContent='Нет активных агентов';$('planDetail').textContent='';return;}
+    const {data:plans,error:planError}=await db.from('vita_staff_plans').select('user_id,target_amount,period_start,period_end').in('user_id',salesIds).lte('period_start',todayKey).gte('period_end',todayKey);
     if(planError){$('planValue').textContent='Ошибка загрузки';$('planPercent').textContent=planError.message;return;}
     const activePlans=plans||[];
     if(!activePlans.length){$('planCaption').textContent='Общий план агентов';$('planValue').textContent='План не установлен';$('planProgress').style.width='0%';$('planPercent').textContent='Нет действующих планов агентов';$('planDetail').textContent='';return;}
     const start=activePlans.map(p=>p.period_start).sort()[0],end=activePlans.map(p=>p.period_end).sort().slice(-1)[0];
     const endExclusive=new Date(new Date(end+'T00:00:00').getTime()+86400000).toISOString();
-    const [{data:done,error:doneError},{data:pending,error:pendingError}]=await Promise.all([
-      db.from('vita_sales_requests').select('amount,returned_amount,completed_at,delivery_result').in('sales_rep_id',salesIds).eq('status','completed').not('completed_at','is',null).gte('completed_at',start+'T00:00:00').lt('completed_at',endExclusive),
+    const [{data:reports,error:reportsError},{data:done,error:doneError},{data:pending,error:pendingError}]=await Promise.all([
+      db.from('vita_daily_shop_reports').select('sales_rep_id,report_date,total_amount,returned_amount').in('sales_rep_id',salesIds).gte('report_date',start).lte('report_date',end),
+      db.from('vita_sales_requests').select('sales_rep_id,amount,returned_amount,completed_at,delivery_result').in('sales_rep_id',salesIds).eq('status','completed').not('completed_at','is',null).gte('completed_at',start+'T00:00:00').lt('completed_at',endExclusive),
       db.from('vita_sales_requests').select('amount,created_at').in('sales_rep_id',salesIds).eq('status','pending').gte('created_at',start+'T00:00:00').lt('created_at',endExclusive)
     ]);
-    if(doneError||pendingError){$('planValue').textContent='Ошибка загрузки';$('planPercent').textContent=(doneError||pendingError).message;return;}
+    if(reportsError||doneError||pendingError){const e=reportsError||doneError||pendingError;$('planValue').textContent='Ошибка загрузки';$('planPercent').textContent=e.message;return;}
+    const reportRows=reports||[],doneRows=done||[];
+    const reportAgents=new Set(reportRows.map(x=>x.sales_rep_id));
+    const reportActual=reportRows.reduce((sum,x)=>sum+Math.max(0,Number(x.total_amount||0)-Number(x.returned_amount||0)),0);
+    const requestActual=doneRows.filter(x=>!reportAgents.has(x.sales_rep_id)&&x.delivery_result!=='no_contact').reduce((sum,x)=>sum+Math.max(0,Number(x.amount||0)-Number(x.returned_amount||0)),0);
     const target=activePlans.reduce((sum,p)=>sum+Number(p.target_amount||0),0);
-    const actual=(done||[]).filter(x=>x.delivery_result!=='no_contact').reduce((sum,x)=>sum+Math.max(0,Number(x.amount||0)-Number(x.returned_amount||0)),0);
+    const actual=reportActual+requestActual;
     const waiting=(pending||[]).reduce((sum,x)=>sum+Number(x.amount||0),0);
     const pct=target>0?Math.min(100,Math.round(actual/target*100)):0;
     $('planCaption').textContent='Мой план — общий план продаж команды';
     $('planValue').textContent=money(target);
     $('planProgress').style.width=pct+'%';
     $('planPercent').textContent='Выполнено агентами: '+money(actual)+' · Ожидает доставки: '+money(waiting)+' · '+pct+'%';
-    $('planDetail').textContent='Сумма планов активных агентов: '+money(target)+' · Факт: '+money(actual)+' · Осталось: '+money(Math.max(0,target-actual));
+    $('planDetail').textContent='План 5 агентов: '+money(target)+' · Факт по отчётам и выполненным заявкам: '+money(actual)+' · Осталось: '+money(Math.max(0,target-actual));
     return;
   }
   if(profile.role==='accountant'){
