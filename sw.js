@@ -1,10 +1,9 @@
-const CACHE_NAME = 'vita-staff-shell-v63';
+const CACHE_NAME = 'vita-staff-shell-v64';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './vitanet-icon-192.png',
-  './vitanet-icon-512.png'
+  './icon.svg'
 ];
 
 self.addEventListener('install', event => {
