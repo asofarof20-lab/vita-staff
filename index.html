@@ -120,7 +120,7 @@ input,select,textarea{border-color:#dce5f1;border-radius:12px;background:#fbfdff
   <div class="formgrid"><div><label>Категория</label><input id="productCategory" placeholder="Например, Стирка"></div><div><label>Вариант / цвет</label><input id="productVariant" placeholder="Вариант"></div></div>
   <label>Количество в коробке / упаковке</label><input id="productPack" placeholder="Например, 12">
   <label>Описание / примечание</label><textarea id="productNote" rows="2" placeholder="Описание товара"></textarea>
-  <label>Фотографии товара (можно выбрать несколько)</label><input id="productImages" type="file" accept="image/*,.heic,.heif" multiple>
+  <label>Фотографии товара (можно выбрать несколько)</label><input id="productImages" type="file" accept="image/*,.heic,.heif,.avif" capture="environment" multiple>
   <div id="productImagePreview" class="product-image-preview"></div>
   <div class="actions"><button id="saveProduct">Сохранить товар</button><button id="cancelProductEdit" class="secondary">Отмена</button></div>
   <div id="productMsg" class="message"></div>
@@ -370,6 +370,10 @@ $('productSearch').oninput=renderProductEditor;
 $('productImages').onchange=()=>{
  const files=Array.from($('productImages').files||[]);
  $('productImagePreview').innerHTML=files.map(f=>'<img src="'+URL.createObjectURL(f)+'" alt="Новое фото">').join('')||'<div class="product-editor-hint">Фото не выбрано</div>';
+ if(files.length){
+  const total=(files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1);
+  say('productMsg','Выбрано фото: '+files.length+' ('+total+' МБ). Теперь нажмите «Сохранить товар» — фото загрузятся в каталог.','ok');
+ }else say('productMsg','Фото не выбрано','');
 };
 $('productList').addEventListener('click',async e=>{
  const edit=e.target.closest('[data-edit-product]');
