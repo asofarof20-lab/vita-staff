@@ -305,9 +305,9 @@ async function productImageForUpload(file){
   blob=Array.isArray(converted)?converted[0]:converted;contentType='image/jpeg';
  }else if(!contentType){
   const ext=(name.split('.').pop()||'').toLowerCase();
-  contentType=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'})[ext]||'';
+  contentType=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',avif:'image/avif'})[ext]||'';
  }
- if(!['image/jpeg','image/png','image/webp'].includes(contentType))throw new Error('Формат фото не поддерживается. Выберите JPG, PNG или WEBP.');
+ if(!['image/jpeg','image/png','image/webp','image/avif'].includes(contentType))throw new Error('Формат фото не поддерживается. Выберите JPG, PNG, WEBP или AVIF.');
  if(blob.size>8*1024*1024){
   let sourceUrl='';
   try{
@@ -321,8 +321,8 @@ async function productImageForUpload(file){
    contentType='image/jpeg';
   }finally{if(sourceUrl)URL.revokeObjectURL(sourceUrl);}
  }
- if(blob.size>10*1024*1024)throw new Error('Фото больше 10 МБ даже после сжатия. Выберите другое фото.');
- return {blob,contentType,extension:contentType==='image/png'?'png':contentType==='image/webp'?'webp':'jpg'};
+ if(blob.size>25*1024*1024)throw new Error('Фото больше 25 МБ даже после сжатия. Выберите другое фото.');
+ return {blob,contentType,extension:contentType==='image/png'?'png':contentType==='image/webp'?'webp':contentType==='image/avif'?'avif':'jpg'};
 }
 function productImagePaths(p){
  let paths=Array.isArray(p?.images)?p.images.filter(Boolean):[];
