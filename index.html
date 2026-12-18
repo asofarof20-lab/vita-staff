@@ -444,7 +444,7 @@ async function loadStock(){
  const host=$('stockList');host.innerHTML='<div class="empty">Загружаю товары…</div>';
  const {data:all,error}=await db.from('vita_stock').select('product_code,product_name,quantity,updated_at,is_active').order('product_code');
  if(error){host.innerHTML='<div class="message err">'+esc(error.message)+'</div>';return}
- host.innerHTML=all?.length?all.map(x=>'<div class="event stock-row" data-stock-row="'+esc(x.product_code)+'" style="gap:8px;align-items:center"><div class="grow"><b>'+esc(x.product_name||'Товар')+'</b><div class="muted">Код: '+esc(x.product_code)+'</div></div><button type="button" class="secondary smallbtn" data-stock-step="-1" data-code="'+esc(x.product_code)+'" '+(Number(x.quantity)<=0?'disabled':'')+'>−</button><input aria-label="Количество '+esc(x.product_code)+'" type="number" min="0" step="0.001" value="'+Number(x.quantity)+'" data-stock-quantity="'+esc(x.product_code)+'" style="width:88px;min-height:38px;padding:6px;text-align:center;font-weight:700"><button type="button" class="secondary smallbtn" data-stock-step="1" data-code="'+esc(x.product_code)+'">+</button><button type="button" class="'+(x.is_active?'danger':'success')+' smallbtn" data-stock-stop="'+esc(x.product_code)+'" data-active="'+(x.is_active?'true':'false')+'">'+(x.is_active?'Стоп':'Включить')+'</button></div>').join(''):'<div class="empty">Товары пока не загружены.</div>';
+ host.innerHTML=all?.length?all.map(x=>'<div class="event stock-row" data-stock-row="'+esc(x.product_code)+'" style="gap:8px;align-items:center"><div class="grow"><b>'+esc(x.product_name||'Товар')+'</b><div class="muted">Код: '+esc(x.product_code)+'</div></div><button type="button" class="secondary smallbtn" data-stock-step="-1" data-code="'+esc(x.product_code)+'" '+(Number(x.quantity)<=0?'disabled':'')+'>−</button><input aria-label="Количество '+esc(x.product_code)+'" type="number" min="0" step="0.001" value="'+Number(x.quantity)+'" data-stock-quantity="'+esc(x.product_code)+'" style="width:88px;min-height:38px;padding:6px;text-align:center;font-weight:700"><button type="button" class="secondary smallbtn" data-stock-step="1" data-code="'+esc(x.product_code)+'">+</button><button type="button" class="'+(x.is_active?'danger':'success')+' smallbtn" data-stock-stop="'+esc(x.product_code)+'" data-active="'+(x.is_active?'true':'false')+'">'+(x.is_active?'Стоп':'Включить')+'</button><button type="button" class="danger smallbtn" data-stock-remove="'+esc(x.product_code)+'">Убрать</button></div>').join(''):'<div class="empty">Товары пока не загружены.</div>';
 }
 $('refreshCatalogOrders').onclick=loadCatalogOrders;
 $('refreshStockMovements').onclick=loadStockMovements;
@@ -470,6 +470,18 @@ $('stockList').addEventListener('click',async e=>{
   stop.disabled=false;
   if(error){alert('Не удалось изменить статус товара: '+error.message);return}
   await loadStock();return;
+ }
+ const remove=e.target.closest('[data-stock-remove]');
+ if(remove){
+  const code=remove.dataset.stockRemove;
+  const product=catalogProducts.find(p=>String(p.id)===code);
+  if(!confirm('Убрать «'+(product?.name||code)+'» из каталога? Товар исчезнет из продажи, история склада и заказов сохранится.'))return;
+  remove.disabled=true;
+  const off=await db.rpc('vita_stock_set_active',{p_product_code:code,p_is_active:false});
+  if(off.error){alert('Не удалось отключить товар: '+off.error.message);remove.disabled=false;return}
+  const result=await db.from('products').delete().eq('id',code);
+  if(result.error){await db.rpc('vita_stock_set_active',{p_product_code:code,p_is_active:true});alert('Не удалось убрать товар: '+result.error.message);remove.disabled=false;return}
+  await loadCatalogProducts();await loadStock();return;
  }
  const step=e.target.closest('[data-stock-step]');
  if(step){
