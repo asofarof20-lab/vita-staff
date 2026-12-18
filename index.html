@@ -374,7 +374,7 @@ $('saveProduct').onclick=async()=>{
   const saved=await db.from('products').upsert(payload,{onConflict:'id'});
   if(saved.error)throw saved.error;
   const oldStock=existing?Number(existing.stock||0):null;
-  if(oldStock===null||oldStock!==stock){
+  if(oldStock===null||oldStock!==stock||existing.name!==name){
    const stockResult=await db.rpc('vita_stock_adjust',{p_product_code:id,p_product_name:name,p_new_quantity:stock,p_reason:oldStock===null?'Первоначальный остаток при добавлении товара':'Изменение количества через редактор каталога'});
    if(stockResult.error)throw new Error('Карточка сохранена, но количество не обновилось: '+stockResult.error.message);
   }
