@@ -120,7 +120,7 @@ input,select,textarea{border-color:#dce5f1;border-radius:12px;background:#fbfdff
   <div class="formgrid"><div><label>Категория</label><input id="productCategory" placeholder="Например, Стирка"></div><div><label>Вариант / цвет</label><input id="productVariant" placeholder="Вариант"></div></div>
   <label>Количество в коробке / упаковке</label><input id="productPack" placeholder="Например, 12">
   <label>Описание / примечание</label><textarea id="productNote" rows="2" placeholder="Описание товара"></textarea>
-  <label>Фотографии товара (можно выбрать несколько)</label><input id="productImages" type="file" accept="image/*" multiple>
+  <label>Фотографии товара (можно выбрать несколько)</label><input id="productImages" type="file" accept="image/*,.heic,.heif" multiple>
   <div id="productImagePreview" class="product-image-preview"></div>
   <div class="actions"><button id="saveProduct">Сохранить товар</button><button id="cancelProductEdit" class="secondary">Отмена</button></div>
   <div id="productMsg" class="message"></div>
@@ -288,7 +288,41 @@ function productImageUrl(path){
  const value=String(path||'');
  if(!value)return '';
  if(/^https?:\/\//i.test(value))return value;
- return 'https://yedkbzasynqitvbavwwd.supabase.co/storage/v1/object/public/product-images/'+encodeURIComponent(value);
+ return 'https://btxmlgdmdvmtijmgfhhg.supabase.co/storage/v1/object/public/product-images/'+value.split('/').map(encodeURIComponent).join('/');
+}
+async function productImageForUpload(file){
+ let blob=file,contentType=(file.type||'').toLowerCase(),name=(file.name||'photo').toLowerCase();
+ const heic=contentType.includes('heic')||contentType.includes('heif')||/\.(heic|heif)$/.test(name);
+ if(heic){
+  if(!window.heic2any){
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+    script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось открыть HEIC-фото. Попробуйте сохранить его как JPEG.'));
+    document.head.appendChild(script);
+   });
+  }
+  const converted=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.88});
+  blob=Array.isArray(converted)?converted[0]:converted;contentType='image/jpeg';
+ }else if(!contentType){
+  const ext=(name.split('.').pop()||'').toLowerCase();
+  contentType=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'})[ext]||'';
+ }
+ if(!['image/jpeg','image/png','image/webp'].includes(contentType))throw new Error('Формат фото не поддерживается. Выберите JPG, PNG или WEBP.');
+ if(blob.size>8*1024*1024){
+  let sourceUrl='';
+  try{
+   sourceUrl=URL.createObjectURL(blob);
+   const img=new Image();img.src=sourceUrl;
+   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Не удалось обработать фото.'));});
+   const scale=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));
+   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   blob=await new Promise((resolve,reject)=>canvas.toBlob(x=>x?resolve(x):reject(new Error('Не удалось сжать фото.')),'image/jpeg',0.86));
+   contentType='image/jpeg';
+  }finally{if(sourceUrl)URL.revokeObjectURL(sourceUrl);}
+ }
+ if(blob.size>10*1024*1024)throw new Error('Фото больше 10 МБ даже после сжатия. Выберите другое фото.');
+ return {blob,contentType,extension:contentType==='image/png'?'png':contentType==='image/webp'?'webp':'jpg'};
 }
 function productImagePaths(p){
  let paths=Array.isArray(p?.images)?p.images.filter(Boolean):[];
@@ -362,12 +396,11 @@ $('saveProduct').onclick=async()=>{
    imagePaths=[];
    for(let i=0;i<files.length;i++){
     const file=files[i];
-    if(!file.type.startsWith('image/'))throw new Error('Выберите фотографию из галереи телефона.');
-    if(file.size>25*1024*1024)throw new Error('Фото слишком большое. Максимальный размер — 25 МБ.');
-    const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-    const path='products/'+encodeURIComponent(id)+'/'+Date.now()+'-'+i+'.'+ext;
-    const uploaded=await db.storage.from('product-images').upload(path,file,{contentType:file.type,upsert:false});
-    if(uploaded.error)throw uploaded.error;
+    if(!file.type.startsWith('image/')&&!/\.(heic|heif|jpe?g|png|webp)$/i.test(file.name||''))throw new Error('Выберите фотографию из галереи телефона.');
+    const prepared=await productImageForUpload(file);
+    const path='products/'+encodeURIComponent(id)+'/'+Date.now()+'-'+i+'.'+prepared.extension;
+    const uploaded=await db.storage.from('product-images').upload(path,prepared.blob,{contentType:prepared.contentType,cacheControl:'3600',upsert:false});
+    if(uploaded.error)throw new Error('Ошибка загрузки фото: '+uploaded.error.message+(uploaded.error.statusCode?' ('+uploaded.error.statusCode+')':''));
     imagePaths.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);
    }
   }
