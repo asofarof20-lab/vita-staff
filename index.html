@@ -288,7 +288,7 @@ function productImageUrl(path){
  const value=String(path||'');
  if(!value)return '';
  if(/^https?:\/\//i.test(value))return value;
- return 'https://yedkbzasynqitvbavwwd.supabase.co/storage/v1/object/public/product-images/'+encodeURIComponent(value);
+ return 'https://btxmlgdmdvmtijmgfhhg.supabase.co/storage/v1/object/public/product-images/'+value.split('/').map(encodeURIComponent).join('/');
 }
 async function productImageForUpload(file){
  let blob=file,contentType=(file.type||'').toLowerCase(),name=(file.name||'photo').toLowerCase();
@@ -305,9 +305,9 @@ async function productImageForUpload(file){
   blob=Array.isArray(converted)?converted[0]:converted;contentType='image/jpeg';
  }else if(!contentType){
   const ext=(name.split('.').pop()||'').toLowerCase();
-  contentType=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',avif:'image/avif'})[ext]||'';
+  contentType=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',avif:'image/avif',heic:'image/heic',heif:'image/heif'})[ext]||'';
  }
- if(!['image/jpeg','image/png','image/webp','image/avif'].includes(contentType))throw new Error('Формат фото не поддерживается. Выберите JPG, PNG, WEBP или AVIF.');
+ if(!['image/jpeg','image/png','image/webp','image/avif'].includes(contentType))throw new Error('Формат фото не поддерживается ('+(contentType||'не определён')+'). Выберите JPG, PNG или WEBP.');
  if(blob.size>8*1024*1024){
   let sourceUrl='';
   try{
@@ -396,7 +396,7 @@ $('saveProduct').onclick=async()=>{
    imagePaths=[];
    for(let i=0;i<files.length;i++){
     const file=files[i];
-    if(!file.type.startsWith('image/')&&!/\.(heic|heif|jpe?g|png|webp)$/i.test(file.name||''))throw new Error('Выберите фотографию из галереи телефона.');
+    if(!(file.type||'').startsWith('image/')&&!/\.(heic|heif|jpe?g|png|webp|avif)$/i.test(file.name||''))throw new Error('Android не передал файл как изображение. Откройте Галерею и выберите JPG, PNG или WEBP.');
     const prepared=await productImageForUpload(file);
     const path='products/'+encodeURIComponent(id)+'/'+Date.now()+'-'+i+'.'+prepared.extension;
     const uploaded=await db.storage.from('product-images').upload(path,prepared.blob,{contentType:prepared.contentType,cacheControl:'3600',upsert:false});
