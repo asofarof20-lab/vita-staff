@@ -288,7 +288,7 @@ function productImageUrl(path){
  const value=String(path||'');
  if(!value)return '';
  if(/^https?:\/\//i.test(value))return value;
- return 'https://btxmlgdmdvmtijmgfhhg.supabase.co/storage/v1/object/public/product-images/'+value.split('/').map(encodeURIComponent).join('/');
+ return 'https://yedkbzasynqitvbavwwd.supabase.co/storage/v1/object/public/product-images/'+encodeURIComponent(value);
 }
 async function productImageForUpload(file){
  let blob=file,contentType=(file.type||'').toLowerCase(),name=(file.name||'photo').toLowerCase();
