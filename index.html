@@ -120,7 +120,7 @@ input,select,textarea{border-color:#dce5f1;border-radius:12px;background:#fbfdff
   <div class="formgrid"><div><label>Категория</label><input id="productCategory" placeholder="Например, Стирка"></div><div><label>Вариант / цвет</label><input id="productVariant" placeholder="Вариант"></div></div>
   <label>Количество в коробке / упаковке</label><input id="productPack" placeholder="Например, 12">
   <label>Описание / примечание</label><textarea id="productNote" rows="2" placeholder="Описание товара"></textarea>
-  <label>Фотографии товара (можно выбрать несколько)</label><input id="productImages" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+  <label>Фотографии товара (можно выбрать несколько)</label><input id="productImages" type="file" accept="image/*" multiple>
   <div id="productImagePreview" class="product-image-preview"></div>
   <div class="actions"><button id="saveProduct">Сохранить товар</button><button id="cancelProductEdit" class="secondary">Отмена</button></div>
   <div id="productMsg" class="message"></div>
@@ -362,7 +362,8 @@ $('saveProduct').onclick=async()=>{
    imagePaths=[];
    for(let i=0;i<files.length;i++){
     const file=files[i];
-    if(!file.type.startsWith('image/')||file.size>10*1024*1024)throw new Error('Фото должно быть JPG, PNG или WEBP размером до 10 МБ');
+    if(!file.type.startsWith('image/'))throw new Error('Выберите фотографию из галереи телефона.');
+    if(file.size>25*1024*1024)throw new Error('Фото слишком большое. Максимальный размер — 25 МБ.');
     const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
     const path='products/'+encodeURIComponent(id)+'/'+Date.now()+'-'+i+'.'+ext;
     const uploaded=await db.storage.from('product-images').upload(path,file,{contentType:file.type,upsert:false});
