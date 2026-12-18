@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vita-staff-shell-v71';
+const CACHE_NAME = 'vita-staff-shell-v72';
 const APP_SHELL = [
   './',
   './index.html',
